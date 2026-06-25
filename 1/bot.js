@@ -1,0 +1,17 @@
+require('dotenv').config();
+const TelegramBot = require('node-telegram-bot-api');
+
+const token = process.env.BOT_TOKEN;
+if (!token) {
+    console.error('Токен не найден! Укажите BOT_TOKEN в файле .env');
+    process.exit(1);
+}
+
+const bot = new TelegramBot(token, { polling: true });
+
+bot.on('message', (msg) => {
+    const chatId = msg.chat.id;
+    bot.sendMessage(chatId, 'Привет, октагон!');
+});
+
+console.log('Бот запущен и ожидает сообщений...');
