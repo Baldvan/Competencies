@@ -4,7 +4,7 @@ const mysql = require('mysql2');
 const QRCode = require('qrcode');
 const puppeteer = require('puppeteer');
 const { setIntervalAsync } = require('set-interval-async/dynamic'); // или 'set-interval-async' - импорт
-
+const translate = require('google-translate-api-x');
 const db = mysql.createConnection({
     host: 'localhost',
     user: 'root',
@@ -90,7 +90,8 @@ bot.onText(/\/help/, (msg) => {
 /getItemByID <ID> - получить предмет по ID
 /deleteItem <ID> - удалить предмет по ID
 !qr <текст или ссылка> - сгенерировать QR-код
-!webscr <URL> - сделать скриншот сайта`;
+!webscr <URL> - сделать скриншот сайта
+/translate <язык> <текст> - перевести текст на указанный язык (например, /translate en Привет)`;
     bot.sendMessage(chatId, helpText);
 });
 
@@ -196,6 +197,25 @@ bot.onText(/!webscr (.+)/, async (msg, match) => {
     } catch (error) {
         console.error('Ошибка при создании скриншота:', error);
         bot.sendMessage(chatId, 'Не удалось сделать скриншот. Проверьте URL или попробуйте позже.');
+    }
+});
+
+bot.onText(/\/translate (.+)/, async (msg, match) => {
+    const chatId = msg.chat.id;
+    const args = match[1].trim().split(' ');
+    if (args.length < 2) {
+        bot.sendMessage(chatId, 'Использование: /translate <код_языка> <текст>\nПример: /translate en Привет мир');
+        return;
+    }
+    const targetLang = args[0];
+    const text = args.slice(1).join(' ');
+    try {
+        const result = await translate(text, { to: targetLang });
+        const reply = `Перевод (${targetLang}): ${result.text}`;
+        bot.sendMessage(chatId, reply);
+    } catch (error) {
+        console.error('Ошибка перевода:', error);
+        bot.sendMessage(chatId, 'Не удалось перевести текст. Проверьте язык или попробуйте позже.');
     }
 });
 
