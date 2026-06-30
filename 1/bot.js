@@ -1,8 +1,6 @@
 require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
 const mysql = require('mysql2');
-const QRCode = require('qrcode');
-const puppeteer = require('puppeteer');
 
 const db = mysql.createConnection({
     host: 'localhost',
@@ -27,15 +25,6 @@ if (!token) {
 
 const bot = new TelegramBot(token, { polling: true });
 
-function isValidUrl(string) {
-    try {
-        const url = new URL(string);
-        return url.protocol === 'http:' || url.protocol === 'https:';
-    } catch (_) {
-        return false;
-    }
-}
-
 bot.onText(/\/start/, (msg) => {
     const chatId = msg.chat.id;
     bot.sendMessage(chatId, 'Привет, октагон! Используйте /help для списка команд.');
@@ -48,10 +37,8 @@ bot.onText(/\/help/, (msg) => {
 /site - ссылка на сайт Октагона
 /creator - информация об авторе
 /randomItem - получить случайный предмет из БД
-/getItemByID <ID> - получить предмет по ID
-/deleteItem <ID> - удалить предмет по ID
-!qr <текст или ссылка> - сгенерировать QR-код
-!webscr <URL> - сделать скриншот сайта`;
+/getItemByID <ID> - получить предмет по ID (например, /getItemByID 3)
+/deleteItem <ID> - удалить предмет по ID (например, /deleteItem 5)`;
     bot.sendMessage(chatId, helpText);
 });
 
@@ -125,73 +112,6 @@ bot.onText(/\/deleteItem (.+)/, (msg, match) => {
             bot.sendMessage(chatId, `Удачно: предмет с ID ${id} удалён.`);
         }
     });
-});
-
-bot.onText(/!qr (.+)/, async (msg, match) => {
-    const chatId = msg.chat.id;
-    const text = match[1].trim();
-
-    if (!text) {
-        bot.sendMessage(chatId, 'Пожалуйста, укажите текст или ссылку для генерации QR-кода. Пример: !qr https://example.com');
-        return;
-    }
-
-    try {
-        const qrBuffer = await QRCode.toBuffer(text);
-
-        await bot.sendPhoto(chatId, qrBuffer, {
-            caption: `QR-код для: ${text}`
-        });
-    } catch (error) {
-        console.error('Ошибка при генерации QR-кода:', error);
-        bot.sendMessage(chatId, 'Не удалось сгенерировать QR-код. Проверьте введённые данные.');
-    }
-});
-
-bot.onText(/!webscr (.+)/, async (msg, match) => {
-    const chatId = msg.chat.id;
-    const url = match[1].trim();
-
-    if (!isValidUrl(url)) {
-        bot.sendMessage(chatId, 'Пожалуйста, укажите корректный URL. Пример: !webscr https://example.com');
-        return;
-    }
-
-    await bot.sendMessage(chatId, '⏳ Делаю скриншот, подождите...');
-
-    try {
-        const browser = await puppeteer.launch({
-            headless: true,
-            args: ['--no-sandbox', '--disable-setuid-sandbox']
-        });
-
-        const page = await browser.newPage();
-
-        await page.setViewport({
-            width: 1280,
-            height: 720,
-            deviceScaleFactor: 1,
-        });
-
-        await page.goto(url, {
-            waitUntil: 'networkidle2',
-            timeout: 30000
-        });
-
-        const screenshotBuffer = await page.screenshot({
-            type: 'png',
-            fullPage: false
-        });
-
-        await browser.close();
-
-        await bot.sendPhoto(chatId, screenshotBuffer, {
-            caption: `Скриншот: ${url}`
-        });
-    } catch (error) {
-        console.error('Ошибка при создании скриншота:', error);
-        bot.sendMessage(chatId, 'Не удалось сделать скриншот. Проверьте URL или попробуйте позже.');
-    }
 });
 
 console.log('Бот запущен и ожидает команды...');
